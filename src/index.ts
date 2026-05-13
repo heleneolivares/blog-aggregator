@@ -1,8 +1,11 @@
-import { registerCommand, runCommand, handlerLogin, CommandsRegistry } from "./commands.js";
+import { registerCommand, runCommand, handlerLogin, CommandsRegistry, handlerRegister, handlerResetUsers, handlerUsers } from "./commands.js";
 
-function main() {
+async function main() {
   const registry: CommandsRegistry = {};
   registerCommand(registry, "login", handlerLogin);
+  registerCommand(registry, "register", handlerRegister);
+  registerCommand(registry, "reset", handlerResetUsers);
+  registerCommand(registry, "users", handlerUsers);
   const args = process.argv.slice(2);
   if (args.length < 1) {
     console.error("No command provided");
@@ -11,7 +14,7 @@ function main() {
   const cmdName = args[0];
   const cmdArgs = args.slice(1);
   try {
-    runCommand(registry, cmdName, ...cmdArgs);
+    await runCommand(registry, cmdName, ...cmdArgs);
   } catch (err) {
     if (err instanceof Error) {
       console.error(err.message);
@@ -20,6 +23,7 @@ function main() {
     } 
     process.exit(1);
   }
+  process.exit(0);
 }
 
 main();
