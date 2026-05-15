@@ -8,6 +8,13 @@
       "when": 1778623415828,
       "tag": "0000_brief_night_nurse",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1778818041803,
+      "tag": "0001_cool_lake",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,8 @@ import { read } from "node:fs";
 import { setUser, readConfig } from "./config.js";
 import { createUser, getUserByName, getUsers, resetUsersTable } from "./lib/db/queries/users.js"
 import { fetchFeed } from "./lib/rss.js";
+import { createFeed } from "./lib/db/queries/feeds.js";
+import { Feed, User } from "./lib/db/schema.js";
 
 export type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -61,4 +63,23 @@ export async function handlerUsers(cmdName: string, ...args: string[]) {
 export async function handlerAgg (cmdName: string, ...args: string[]) {
     const feed = await fetchFeed("https://www.wagslane.dev/index.xml");
     console.log(JSON.stringify(feed, null, 2));
+}
+export async function handlerAddFeed (cmdName: string, ...args: string[]) {
+    if (args.length < 2) {
+        throw new Error("Add feed requires a name and a url");
+    }
+    const cfg = readConfig();
+    const user = await getUserByName(cfg.currentUserName!);
+    if (!user) {
+        throw new Error("User not found");
+    }
+    const feed = await createFeed(args[0], args[1], user.id);
+    console.log(`Feed created!`);
+    printFeed(feed, user);
+}
+function printFeed(feed: Feed, user: User) {
+    console.log(`* ID: ${feed.id}`);
+    console.log(`  Name: ${feed.name}`);
+    console.log(`  URL: ${feed.url}`);
+    console.log(`  User: ${user.name}`);
 }
