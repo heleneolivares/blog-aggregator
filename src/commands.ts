@@ -1,6 +1,7 @@
 import { read } from "node:fs";
 import { setUser, readConfig } from "./config.js";
 import { createUser, getUserByName, getUsers, resetUsersTable } from "./lib/db/queries/users.js"
+import { fetchFeed } from "./lib/rss.js";
 
 export type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -56,4 +57,8 @@ export async function handlerUsers(cmdName: string, ...args: string[]) {
             console.log(`* ${user.name}`);
         }
     }
+}
+export async function handlerAgg (cmdName: string, ...args: string[]) {
+    const feed = await fetchFeed("https://www.wagslane.dev/index.xml");
+    console.log(JSON.stringify(feed, null, 2));
 }
