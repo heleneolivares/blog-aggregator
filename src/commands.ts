@@ -2,7 +2,7 @@ import { read } from "node:fs";
 import { setUser, readConfig } from "./config.js";
 import { createUser, getUserByName, getUsers, resetUsersTable } from "./lib/db/queries/users.js"
 import { fetchFeed } from "./lib/rss.js";
-import { createFeed } from "./lib/db/queries/feeds.js";
+import { createFeed, getFeeds } from "./lib/db/queries/feeds.js";
 import { Feed, User } from "./lib/db/schema.js";
 
 export type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
@@ -82,4 +82,13 @@ function printFeed(feed: Feed, user: User) {
     console.log(`  Name: ${feed.name}`);
     console.log(`  URL: ${feed.url}`);
     console.log(`  User: ${user.name}`);
+}
+export async function handlerFeeds(cmdName: string, ...args: string[]) {
+    const feeds = await getFeeds();
+    for (const feed of feeds) {
+        console.log(`* Name: ${feed.name}`);
+        console.log(`  URL: ${feed.url}`);
+        console.log(`  User: ${feed.user.name}`);
+        console.log(`---`);
+    }
 }

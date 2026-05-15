@@ -1,4 +1,5 @@
 import { pgTable, timestamp, uuid, text } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm/relations";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom().notNull(),
@@ -23,3 +24,13 @@ export const feeds = pgTable("feeds", {
 });
 export type Feed = typeof feeds.$inferSelect;
 export type User = typeof users.$inferSelect;
+
+export const usersRelations = relations(users, ({ many }) => ({
+  feeds: many(feeds)
+}));
+export const feedsRelations = relations(feeds, ({ one }) => ({
+  user: one(users, {
+    fields: [feeds.userId],
+    references: [users.id]
+  })
+})); 
