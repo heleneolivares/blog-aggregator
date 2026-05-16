@@ -1,4 +1,5 @@
-import { registerCommand, runCommand, handlerLogin, CommandsRegistry, handlerRegister, handlerResetUsers, handlerUsers, handlerAgg, handlerAddFeed, handlerFeeds } from "./commands.js";
+import { register } from "node:module";
+import { registerCommand, runCommand, handlerLogin, CommandsRegistry, handlerRegister, handlerResetUsers, handlerUsers, handlerAgg, handlerAddFeed, handlerFeeds, handlerFollow, handlerFollowing, middlewareLoggedIn, handlerUnfollow } from "./commands.js";
 
 async function main() {
   const registry: CommandsRegistry = {};
@@ -7,8 +8,11 @@ async function main() {
   registerCommand(registry, "reset", handlerResetUsers);
   registerCommand(registry, "users", handlerUsers);
   registerCommand(registry, "agg", handlerAgg);
-  registerCommand(registry, "addfeed", handlerAddFeed);
+  registerCommand(registry, "addfeed", middlewareLoggedIn(handlerAddFeed));
   registerCommand(registry, "feeds", handlerFeeds);
+  registerCommand(registry, "follow", middlewareLoggedIn(handlerFollow));
+  registerCommand(registry, "following", middlewareLoggedIn(handlerFollowing));
+  registerCommand(registry, "unfollow", middlewareLoggedIn(handlerUnfollow)); 
   const args = process.argv.slice(2);
   if (args.length < 1) {
     console.error("No command provided");

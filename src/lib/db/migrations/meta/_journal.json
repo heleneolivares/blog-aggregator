@@ -15,6 +15,13 @@
       "when": 1778818041803,
       "tag": "0001_cool_lake",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1778821014608,
+      "tag": "0002_heavy_dark_phoenix",
+      "breakpoints": true
     }
   ]
 }

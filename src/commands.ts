@@ -2,7 +2,7 @@ import { read } from "node:fs";
 import { setUser, readConfig } from "./config.js";
 import { createUser, getUserByName, getUsers, resetUsersTable } from "./lib/db/queries/users.js"
 import { fetchFeed } from "./lib/rss.js";
-import { createFeed, getFeeds } from "./lib/db/queries/feeds.js";
+import { createFeed, createFeedFollow, deleteFeedFollow, getFeedByUrl, getFeedFollowsForUser, getFeeds } from "./lib/db/queries/feeds.js";
 import { Feed, User } from "./lib/db/schema.js";
 
 export type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
@@ -64,18 +64,16 @@ export async function handlerAgg (cmdName: string, ...args: string[]) {
     const feed = await fetchFeed("https://www.wagslane.dev/index.xml");
     console.log(JSON.stringify(feed, null, 2));
 }
-export async function handlerAddFeed (cmdName: string, ...args: string[]) {
+export async function handlerAddFeed (cmdName: string, user: User, ...args: string[]) {
     if (args.length < 2) {
         throw new Error("Add feed requires a name and a url");
     }
-    const cfg = readConfig();
-    const user = await getUserByName(cfg.currentUserName!);
-    if (!user) {
-        throw new Error("User not found");
-    }
     const feed = await createFeed(args[0], args[1], user.id);
+    const feedFollow = await createFeedFollow(user.id, feed.id);
     console.log(`Feed created!`);
-    printFeed(feed, user);
+    console.log(`* Feed: ${feedFollow.feedName}`);
+    console.log(`* User: ${feedFollow.userName}`);
+
 }
 function printFeed(feed: Feed, user: User) {
     console.log(`* ID: ${feed.id}`);
@@ -91,4 +89,49 @@ export async function handlerFeeds(cmdName: string, ...args: string[]) {
         console.log(`  User: ${feed.user.name}`);
         console.log(`---`);
     }
+}
+export async function handlerFollow(cmdName: string, user: User, ...args: string[]) {
+    if (args.length < 1) {
+        throw new Error ("follow requieres a url");
+    }
+    const feed = await getFeedByUrl(args[0]);
+    if (!feed) {
+        throw new Error("Feed not found");
+    }
+    const feedFollow = await createFeedFollow(user.id, feed.id);
+    console.log(`* Feed: ${feedFollow.feedName}`);
+    console.log(`* User: ${feedFollow.userName}`);
+}
+export async function handlerFollowing(cmdName: string, user: User, ...args: string[]) {
+    const feedFollows = await getFeedFollowsForUser(user.id);
+    if (feedFollows.length === 0) {
+        console.log("You are not following any feeds");
+        return;
+    }
+    for(const follow of feedFollows) {
+        console.log(`* ${follow.feedName}`);
+    }
+}
+type UserCommandHandler = (
+    cmdName: string,
+    user: User,
+    ...args: string[]
+) => Promise<void>;
+export function middlewareLoggedIn(handler: UserCommandHandler): CommandHandler {
+    return async (cmdName: string, ...args: string[]) => {
+        const cfg = readConfig();
+        const user = await getUserByName(cfg.currentUserName!);
+        if (!user) {
+            throw new Error(`User ${cfg.currentUserName} not found`);
+        }
+        await handler(cmdName, user, ...args);
+    };
+}
+
+export async function handlerUnfollow(cmdName: string, user: User, ...args: string[]) {
+    if(args.length < 1) {
+        throw new Error ("unfollow requires a url");
+    }
+    await deleteFeedFollow(user.id, args[0]);
+    console.log(`Unfollowed ${args[0]}`);
 }
