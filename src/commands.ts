@@ -4,7 +4,7 @@ import { createUser, getUserByName, getUsers, resetUsersTable } from "./lib/db/q
 import { fetchFeed } from "./lib/rss.js";
 import { createFeed, createFeedFollow, deleteFeedFollow, getFeedByUrl, getFeedFollowsForUser, getFeeds, getNextFeedToFetch, markFeedFetched } from "./lib/db/queries/feeds.js";
 import { Feed, User } from "./lib/db/schema.js";
-import { clear, time } from "node:console";
+import { createPost, getPostsForUser } from "./lib/db/queries/posts.js";
 
 export type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -183,6 +183,27 @@ async function scrapeFeeds() {
     const rssFeed = await fetchFeed(feed.url);
     console.log(`Fetching feed: ${feed.name}`);
     for (const item of rssFeed.channel.item) {
-        console.log(`* ${item.title}`);
+        let publishedAt: Date | undefined;
+        if (item.pubDate) {
+            publishedAt = new Date (item.pubDate);
+        }
+        await createPost({
+            title: item.title,
+            url: item.link,
+            description: item.description,
+            publishedAt,
+            feedId: feed.id,
+        });
+    }
+    console.log(`Saved posts from ${feed.name}`);
+}
+export async function handlerBrowse(cmdName: string, user: User, ...args: string[]) {
+    const limit = args.length > 0 ? parseInt(args[0]) : 2;
+    const posts = await getPostsForUser(user.id, limit);
+    for (const post of posts) {
+        console.log(`* ${post.title}`);
+        console.log(` ${post.url}`);
+        console.log(`${post.publishedAt}`);
+        console.log(`---`);
     }
 }
