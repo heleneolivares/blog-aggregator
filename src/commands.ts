@@ -2,8 +2,9 @@ import { read } from "node:fs";
 import { setUser, readConfig } from "./config.js";
 import { createUser, getUserByName, getUsers, resetUsersTable } from "./lib/db/queries/users.js"
 import { fetchFeed } from "./lib/rss.js";
-import { createFeed, createFeedFollow, deleteFeedFollow, getFeedByUrl, getFeedFollowsForUser, getFeeds } from "./lib/db/queries/feeds.js";
+import { createFeed, createFeedFollow, deleteFeedFollow, getFeedByUrl, getFeedFollowsForUser, getFeeds, getNextFeedToFetch, markFeedFetched } from "./lib/db/queries/feeds.js";
 import { Feed, User } from "./lib/db/schema.js";
+import { clear, time } from "node:console";
 
 export type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -60,7 +61,44 @@ export async function handlerUsers(cmdName: string, ...args: string[]) {
         }
     }
 }
+function parseDuration(durationStr: string): number {
+    const regex = /^(\d+)(ms|s|m|h)$/;
+    const match = durationStr.match(regex);
+    if (!match) {
+        throw new Error(`Invalid duration format: ${durationStr}`);
+    }
+    const value = parseInt(match[1]);
+    const unit = match[2];
+    switch (unit) {
+        case "ms": return value;
+        case "s": return value * 1000;
+        case "m": return value * 60 * 1000;
+        case "h": return value * 60 * 60 * 1000;
+        default: throw new Error(`Invalid time unit: ${unit}`);
+    }
+}
+
+
 export async function handlerAgg (cmdName: string, ...args: string[]) {
+    if( args.length < 1) {
+        throw new Error("agg requires a time between fetches");
+    }
+    const timeBetweenRequests = parseDuration(args[0]);
+    console.log(`Collecting feeds every ${args[0]}`);
+    await scrapeFeeds();
+
+    const interval = setInterval(async () => {
+        await scrapeFeeds().catch(console.error);
+    }, timeBetweenRequests);
+
+    await new Promise<void>((resolve) => {
+        process.on("SIGINT", () => {
+            console.log("shutting down feed aggregator...");
+            clearInterval(interval);
+            resolve();
+        })
+    })
+
     const feed = await fetchFeed("https://www.wagslane.dev/index.xml");
     console.log(JSON.stringify(feed, null, 2));
 }
@@ -134,4 +172,17 @@ export async function handlerUnfollow(cmdName: string, user: User, ...args: stri
     }
     await deleteFeedFollow(user.id, args[0]);
     console.log(`Unfollowed ${args[0]}`);
+}
+async function scrapeFeeds() {
+    const feed = await getNextFeedToFetch();
+    if(!feed) {
+        console.log("No feeds to fetch");
+        return;
+    }
+    await markFeedFetched(feed.id);
+    const rssFeed = await fetchFeed(feed.url);
+    console.log(`Fetching feed: ${feed.name}`);
+    for (const item of rssFeed.channel.item) {
+        console.log(`* ${item.title}`);
+    }
 }
